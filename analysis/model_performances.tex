@@ -1,0 +1,36 @@
+\begin{table}[t]
+\centering
+\caption{Quadratic weighted kappa of DR grading models on EyePACS, IDRiD and DDR. Best result per column in bold, second best underlined.}
+\label{tab:model_performances}
+\begin{tabular}{llrrrrr}
+\toprule
+Family & Model & Params (M) & EyePACS & IDRiD & DDR & Mean \\
+\midrule
+Inception & inception\_v3 & 21.8 & 0.758 & 0.717 & 0.742 & 0.739 \\
+\midrule
+\multirow[c]{3}{*}{ResNet} & resnext50\_32x4d & 23.1 & 0.763 & 0.719 & 0.729 & 0.737 \\
+ & resnet50 & 23.6 & 0.733 & 0.628 & 0.710 & 0.690 \\
+ & seresnet50 & 26.1 & 0.751 & 0.699 & 0.744 & 0.731 \\
+\midrule
+MobileNet & mobilenetv3\_small\_100 & 1.5 & 0.748 & 0.669 & 0.737 & 0.718 \\
+\midrule
+\multirow[c]{3}{*}{EfficientNet} & efficientnet\_b0 & 4.1 & 0.751 & 0.751 & 0.712 & 0.738 \\
+ & efficientnet\_b2 & 7.8 & 0.758 & 0.704 & 0.735 & 0.732 \\
+ & tf\_efficientnet\_b5 & 28.5 & 0.753 & 0.670 & 0.770 & 0.731 \\
+\midrule
+\multirow[c]{2}{*}{ConvNeXt} & convnext\_small & 49.5 & 0.789 & 0.759 & \underline{0.804} & 0.784 \\
+ & convnext\_base & 87.6 & \textbf{0.802} & 0.735 & \textbf{0.826} & \underline{0.788} \\
+\midrule
+ViT & vit\_large\_patch16\_384 & 304.2 & 0.752 & 0.777 & 0.755 & 0.761 \\
+\midrule
+\multirow[c]{5}{*}{ViT (DINOv2)} & vit\_small\_patch14\_dinov2 & 22.0 & 0.728 & 0.777 & 0.706 & 0.737 \\
+ & vit\_base\_patch14\_dinov2 & 86.5 & 0.734 & \underline{0.824} & 0.752 & 0.770 \\
+ & vit\_base\_patch14\_reg4\_dinov2 & 86.5 & 0.779 & 0.781 & 0.799 & 0.786 \\
+ & vit\_large\_patch14\_dinov2 & 304.3 & 0.766 & 0.800 & 0.727 & 0.764 \\
+ & vit\_large\_patch14\_reg4\_dinov2 & 304.3 & 0.771 & \textbf{0.829} & 0.800 & \textbf{0.800} \\
+\midrule
+\multirow[c]{2}{*}{Swin-V2} & swinv2\_base\_window16\_256 & 86.9 & 0.789 & 0.764 & 0.800 & 0.784 \\
+ & swinv2\_large\_window12to16\_192to256 & 195.2 & \underline{0.794} & 0.769 & 0.795 & 0.786 \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\caption{Performance of the lesion segmentation ensemble (UNet, SegFormer and SE-ResNet UNet) on the test split of each dataset. Pixel PR-AUC: area under the pixel-wise precision-recall curve. Lesion F1: detection F1-score, a predicted connected component being matched to a ground-truth lesion when their IoU exceeds 0.1. CWS: cotton wool spots, EX: exudates, HE: hemorrhages, MA: microaneurysms; Mean: average over the four lesion types.}
+\label{tab:lesion_performances}
+\begin{tabular}{llrrrrr}
+\toprule
+Metric & Test set & CWS & EX & HE & MA & Mean \\
+\midrule
+\multirow[c]{5}{*}{Pixel PR-AUC} & IDRiD & 0.800 & 0.807 & 0.702 & 0.294 & 0.651 \\
+ & FGADR & 0.429 & 0.737 & 0.689 & 0.242 & 0.524 \\
+ & MAPLES-DR & 0.330 & 0.778 & 0.524 & 0.445 & 0.519 \\
+ & DDR & 0.548 & 0.620 & 0.570 & 0.110 & 0.462 \\
+ & Retinal-Lesions & 0.518 & 0.724 & 0.569 & 0.364 & 0.544 \\
+\midrule
+\multirow[c]{5}{*}{Lesion F1} & IDRiD & 0.558 & 0.593 & 0.561 & 0.503 & 0.554 \\
+ & FGADR & 0.497 & 0.695 & 0.627 & 0.336 & 0.539 \\
+ & MAPLES-DR & 0.313 & 0.621 & 0.374 & 0.625 & 0.483 \\
+ & DDR & 0.351 & 0.560 & 0.368 & 0.349 & 0.407 \\
+ & Retinal-Lesions & 0.576 & 0.492 & 0.430 & 0.567 & 0.516 \\
+\bottomrule
+\end{tabular}
+\end{table}

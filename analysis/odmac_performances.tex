@@ -1,0 +1,22 @@
+\begin{table}[t]
+\centering
+\caption{Optic disc and fovea performance of the OD/macula segmentation models (weights v2, no test-time augmentation). Distances are between the predicted and ground-truth centers on the IDRiD localization test set (103 images), averaged over the images where the structure is detected; the number of images where it is not detected is given in parentheses. Best result per column in bold, second best underlined.}
+\label{tab:odmac_performances}
+\begin{tabular}{llrrrrrr}
+\toprule
+ &  &  & \multicolumn{3}{c}{Optic disc segmentation (IoU, \%)} & \multicolumn{2}{c}{Localization (distance, px)} \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-8}
+Architecture & Encoder & Params (M) & IDRiD & RIGA-Magrabia & RIGA-MESSIDOR & IDRiD OD & IDRiD Fovea \\
+\midrule
+\multirow[c]{6}{*}{UNet} & seresnet50 & 35.1 & \underline{92.59} & 89.07 & 89.94 & 28.40 & \textbf{45.90} (16) \\
+ & mobilevitv2\_100 & 8.0 & 92.24 & 88.58 & 89.85 & \underline{25.78} & 76.38 (9) \\
+ & mobilenetv3\_small\_050 & 2.2 & 91.95 & 87.11 & 87.84 & 29.76 & 64.09 (24) \\
+ & maxvit\_tiny\_tf\_512 & 33.5 & 92.10 & 88.63 & 91.08 & 28.06 & 48.06 (9) \\
+ & maxvit\_small\_tf\_512 & 72.0 & \textbf{92.98} & 89.20 & 90.88 & \textbf{22.84} & \underline{47.72} (8) \\
+ & maxvit\_base\_tf\_512 & 122.8 & 91.95 & \underline{90.21} & \textbf{92.09} & 28.09 & 51.29 (6) \\
+\midrule
+\multirow[c]{2}{*}{UNet++} & seresnet50 & 51.6 & 91.37 & \textbf{90.27} & \underline{91.35} & 27.55 & 85.53 (12) \\
+ & mobilenetv3\_small\_050 & 2.3 & 90.37 & 88.45 & 87.16 & 28.57 & 90.63 (15) \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,6 +1,6 @@
 [package]
 name = "fundus-grader"
-version = "0.1.0"
+version = "0.1.2"
 description = "Fundus image grading study tool"
 authors = ["Clément"]
 edition = "2021"

@@ -217,6 +217,21 @@ button.link:hover {
   pointer-events: none;
 }
 
+/* DEV only: disc-diameter measurement segment. */
+.dev-measure {
+  pointer-events: none;
+}
+.dev-measure line {
+  stroke: #ff00ff;
+  stroke-width: 2;
+}
+.dev-measure text {
+  fill: #ff00ff;
+  paint-order: stroke;
+  stroke: black;
+  stroke-width: 0.5px;
+}
+
 /* Macula center marker: grabbable handle for correcting the macula position.
    After a few idle seconds it auto-dims to a faint, dashed ring (center
    crosshair removed) so it doesn't obscure the fovea while reading. Hovering it
@@ -294,4 +309,12 @@ path.pulse {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='6' r='4' fill='black'/%3E%3C/svg%3E")
       6 6,
     auto;
+}
+
+/* DEV only: macula → first ring radius, distinct colour from the diameter. */
+.dev-radius line {
+  stroke: #00e5ff;
+}
+.dev-radius text {
+  fill: #00e5ff;
 }

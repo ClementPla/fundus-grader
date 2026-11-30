@@ -221,6 +221,14 @@ pub async fn start_case(state: State<'_, AppState>, assignment_id: i64) -> Resul
             .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
             .unwrap_or(true);
 
+        // Optic-disc classes, matched by name the same way the viewer does
+        // (OPTIC_DISC_KEYWORDS in viewer.component.ts all contain "disc").
+        let od_class_ids: Vec<i64> = project_db::list_classes(project)?
+            .into_iter()
+            .filter(|c| c.name.to_lowercase().contains("disc"))
+            .map(|c| c.class_id)
+            .collect();
+
         let mut views_vec: Vec<&str> = vec!["macula"];
         if case.has_od && od_enabled {
             views_vec.push("od");
@@ -236,17 +244,17 @@ pub async fn start_case(state: State<'_, AppState>, assignment_id: i64) -> Resul
             };
             let dims = project_db::get_image_dims(project, case_id, v)?;
             let anatomy = project_db::list_anatomy(project, case_id, v)?;
-            let masks = if phase == "ai" {
-                project_db::list_mask_contours(project, case_id, v)?
-                    .into_iter()
-                    .map(|m| MaskOverlay {
-                        class_id: m.class_id,
-                        contours_json: m.contours_json,
-                    })
-                    .collect()
-            } else {
-                Vec::new()
-            };
+            // AI phase: every mask. No-AI phase: only the optic disc, which the
+            // viewer needs to size/place the ETDRS rings exactly as in the AI
+            // phase (it is not drawn). Lesion masks never leave the backend.
+            let masks = project_db::list_mask_contours(project, case_id, v)?
+                .into_iter()
+                .filter(|m| phase == "ai" || od_class_ids.contains(&m.class_id))
+                .map(|m| MaskOverlay {
+                    class_id: m.class_id,
+                    contours_json: m.contours_json,
+                })
+                .collect();
             payload_views.push(CaseView {
                 view: v.to_string(),
                 raw_uri,

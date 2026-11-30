@@ -11,6 +11,7 @@ import { GradeInfoComponent } from "../grade-info/grade-info.component";
 import { AiRevealComponent } from "../ai-reveal/ai-reveal.component";
 import { LangToggleComponent } from "../lang-toggle/lang-toggle.component";
 import { AiDecision, CasePayload, SubmitPayload } from "../../types";
+import { DEV } from "../../dev";
 
 type Stage = "grading" | "ai_reveal" | "editing_after_ai";
 
@@ -55,6 +56,15 @@ interface PendingGrade {
           {{ progress().done }} / {{ progress().total }}
         </span>
         <span class="spacer"></span>
+        <button
+          *ngIf="dev && caseData() && !done()"
+          class="dev-btn"
+          [disabled]="busy() || devRunning"
+          (click)="devAutoGrade()"
+          title="DEV: fill every field randomly and move to the next image"
+        >
+          ⚡ Dev: auto-grade
+        </button>
         <app-lang-toggle></app-lang-toggle>
         <button (click)="quit()">{{ "session.exit" | transloco }}</button>
       </div>
@@ -174,6 +184,11 @@ interface PendingGrade {
         color: white;
         border-color: var(--accent);
       }
+      .dev-btn {
+        background: #7a1fa2;
+        border-color: #b04fd6;
+        color: white;
+      }
       .cal-tag {
         padding: 2px 8px;
         border-radius: 4px;
@@ -218,6 +233,10 @@ interface PendingGrade {
 })
 export class SessionComponent implements OnInit, OnDestroy {
   @ViewChild("viewer") viewer?: ViewerComponent;
+  @ViewChild(GradingFormComponent) form?: GradingFormComponent;
+
+  readonly dev = DEV;
+  devRunning = false;
 
   busy = signal(false);
   error = signal<string | null>(null);
@@ -306,9 +325,11 @@ export class SessionComponent implements OnInit, OnDestroy {
       this.selectedDme.set(null);
       this.aiRevealAt = null;
       this.adjudicationNotes = null;
-      // Match the viewer's initial view (optic disc when present, else macula)
+      // Match the viewer's initial view (optic disc when present, else macula;
+      // always macula in DEV mode)
       // so idle events are attributed to the right view.
-      const firstView = data.views.some((v) => v.view === "od") ? "od" : "macula";
+      const firstView =
+        !DEV && data.views.some((v) => v.view === "od") ? "od" : "macula";
       this.idle.start(firstView, this.idleThresholdMs);
     } catch (e) {
       this.error.set(this.errorOf(e));
@@ -461,6 +482,36 @@ export class SessionComponent implements OnInit, OnDestroy {
       this.error.set(this.errorOf(e));
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  // ---------- DEV auto-grade ----------
+
+  /**
+   * DEV only: fill the form randomly and submit through the normal pipeline.
+   * In the AI phase, also resolves the AI reveal (random keep / update; on
+   * update, a new random grade is submitted as the final one).
+   */
+  async devAutoGrade() {
+    if (!this.dev || this.devRunning || this.busy()) return;
+    this.devRunning = true;
+    try {
+      const form = this.form;
+      if (!form) return;
+      await this.onSubmit(form.devFillRandom());
+      if (this.stage() !== "ai_reveal") return;
+
+      const comment = Math.random() < 0.3 ? "[dev] adjudication note" : null;
+      if (Math.random() < 0.5) {
+        this.onKeepGrade(comment);
+        return;
+      }
+      this.onUpdateGrade(comment);
+      // Let Angular re-create the form for the editing_after_ai stage.
+      await new Promise((r) => setTimeout(r, 0));
+      if (this.form) await this.onSubmit(this.form.devFillRandom());
+    } finally {
+      this.devRunning = false;
     }
   }
 

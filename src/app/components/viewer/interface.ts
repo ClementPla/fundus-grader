@@ -18,6 +18,12 @@ export interface EtdrsRings {
   cy: number;
   ddRadii: number[];
   pxRadii: number[];
+  /** Radius (px) used to convert disc-diameters to pixels. Kept here because
+   *  in the no-AI phase the OD overlay is dropped after the rings are built. */
+  odRadius: number;
+  /** Where the disc diameter was measured (horizontal segment, image px):
+   *  across the OD bounding box, or across the macula anchor when no OD. */
+  measure: { x1: number; x2: number; y: number; source: "od" | "macula" };
 }
  
 export interface ViewState {

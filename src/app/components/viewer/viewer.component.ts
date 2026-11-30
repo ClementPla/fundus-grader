@@ -42,6 +42,7 @@ import {
 } from "./utils";
 import { formatTauriUri } from "./helper";
 import { invoke } from "@tauri-apps/api/core";
+import { DEV } from "../../dev";
 const OPTIC_DISC_KEYWORDS = ["optic disc", "optic-disc", "disc"];
 
 @Component({
@@ -206,6 +207,8 @@ export class ViewerComponent
     this.revokeBlobUrls();
   }
 
+  readonly dev = DEV;
+
   trackByClassId = (_i: number, ov: OverlayState) => ov.classId;
   fmtPct(v: number): string {
     return `${Math.round(v * 100)}%`;
@@ -218,14 +221,21 @@ export class ViewerComponent
 
   private initViewStates() {
     this.viewStates = this.caseData.views.map((v) => {
-      const overlays = v.masks.map((m) => this.buildOverlay(m));
+      const allOverlays = v.masks.map((m) => this.buildOverlay(m));
+      const etdrs = this.computeEtdrs(allOverlays, v);
+      // No-AI phase: the backend only sends the optic-disc mask, used above to
+      // place/size the ETDRS rings like in the AI phase. It is never displayed.
+      const overlays =
+        this.caseData.phase === "ai"
+          ? allOverlays
+          : allOverlays.filter((o) => !o.isOpticDisc);
       return {
         view: v.view,
         loaded: false,
         width: v.width,
         height: v.height,
         overlays,
-        etdrs: this.computeEtdrs(overlays, v),
+        etdrs,
         scale: 1,
         tx: 0,
         ty: 0,
@@ -290,13 +300,31 @@ export class ViewerComponent
     const odRadius = od?.geom?.r ?? maculaAnchor?.r ?? null;
     if (odRadius == null) return null;
 
+    // The diameter is the horizontal extent of the OD polygon's bounding box
+    // (see polygonsBoundingGeom), or the macula anchor's 2r as a fallback.
+    const measure = od?.geom
+      ? {
+          x1: od.geom.cx - od.geom.r,
+          x2: od.geom.cx + od.geom.r,
+          y: od.geom.cy,
+          source: "od" as const,
+        }
+      : {
+          x1: maculaAnchor!.x - odRadius,
+          x2: maculaAnchor!.x + odRadius,
+          y: maculaAnchor!.y,
+          source: "macula" as const,
+        };
+
     const cfg = this.etdrs();
     return {
       cx,
       cy,
+      measure,
       ddRadii: [...cfg.ddRadii],
       // 1 disc-diameter (DD) of radial distance = 2 * disc-radius
       pxRadii: cfg.ddRadii.map((dd) => dd * odRadius * 2),
+      odRadius,
     };
   }
 
@@ -307,6 +335,7 @@ export class ViewerComponent
   /** First view to present for a case: the optic disc when available, otherwise
    *  the macula (some cases have no OD view). */
   private initialView(): "macula" | "od" {
+    if (DEV) return "macula";
     return this.viewStates.some((v) => v.view === "od") ? "od" : "macula";
   }
 
@@ -857,13 +886,7 @@ export class ViewerComponent
     this.etdrs.update((c) => ({ ...c, ddRadii: parsed }));
     for (const vs of this.viewStates) {
       if (!vs.etdrs) continue;
-      const od = vs.overlays.find((o) => o.isOpticDisc && o.geom);
-      // Use OD radius if available, otherwise fall back to the macula anchor's r
-      // (matches the same priority used by computeEtdrs).
-      const view = this.caseData.views.find((v) => v.view === vs.view);
-      const macula = view?.anatomy?.find((a) => a.kind === "macula");
-      const odRadius = od?.geom?.r ?? macula?.r ?? null;
-      if (odRadius == null) continue;
+      const odRadius = vs.etdrs.odRadius;
       vs.etdrs = {
         ...vs.etdrs,
         ddRadii: parsed,

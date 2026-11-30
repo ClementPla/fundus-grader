@@ -335,6 +335,24 @@ export class GradingFormComponent implements OnChanges {
     );
   }
 
+  /** DEV only: pick random values through the normal setters (so the usual
+   *  grade_change events are logged) and return the resulting grade. */
+  devFillRandom() {
+    const pick = <T>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)];
+    this.setIcdr(pick(this.icdrOpts).value);
+    this.setDme(pick(this.dmeOpts).value);
+    this.setConfidence(pick([1, 2, 3, 4, 5]));
+    this.setDifficulty(pick(this.difficultyOpts).value);
+    this.notes = Math.random() < 0.3 ? "[dev] auto-filled note" : "";
+    return {
+      icdr: this.icdr()!,
+      dme: this.dme()!,
+      notes: this.notes.trim() ? this.notes.trim() : null,
+      confidence: this.confidence()!,
+      difficulty: this.difficulty()!,
+    };
+  }
+
   onSubmit(ev: Event) {
     ev.preventDefault();
     if (!this.isValid() || this.disabled) return;

@@ -89,6 +89,68 @@
               ></path>
             </g>
 
+            <!-- DEV: how the disc diameter (ring scale) was measured. -->
+            <ng-container *ngIf="dev">
+            <g *ngIf="cs.etdrs as e" class="dev-measure">
+              <line
+                [attr.x1]="e.measure.x1"
+                [attr.y1]="e.measure.y"
+                [attr.x2]="e.measure.x2"
+                [attr.y2]="e.measure.y"
+                vector-effect="non-scaling-stroke"
+              ></line>
+              <line
+                [attr.x1]="e.measure.x1"
+                [attr.y1]="e.measure.y - e.odRadius * 0.15"
+                [attr.x2]="e.measure.x1"
+                [attr.y2]="e.measure.y + e.odRadius * 0.15"
+                vector-effect="non-scaling-stroke"
+              ></line>
+              <line
+                [attr.x1]="e.measure.x2"
+                [attr.y1]="e.measure.y - e.odRadius * 0.15"
+                [attr.x2]="e.measure.x2"
+                [attr.y2]="e.measure.y + e.odRadius * 0.15"
+                vector-effect="non-scaling-stroke"
+              ></line>
+              <text
+                [attr.x]="(e.measure.x1 + e.measure.x2) / 2"
+                [attr.y]="e.measure.y - e.odRadius * 0.25"
+                [attr.font-size]="e.odRadius * 0.3"
+                text-anchor="middle"
+              >
+                {{ e.measure.source === "od" ? "OD" : "macula r" }} ⌀
+                {{ e.odRadius * 2 | number: "1.0-0" }} px
+              </text>
+            </g>
+
+            <!-- DEV: macula centre → first ring (radius = ddRadii[0] × diameter). -->
+            <g *ngIf="cs.etdrs as e" class="dev-measure dev-radius">
+              <line
+                [attr.x1]="e.cx"
+                [attr.y1]="e.cy"
+                [attr.x2]="e.cx + e.pxRadii[0]"
+                [attr.y2]="e.cy"
+                vector-effect="non-scaling-stroke"
+              ></line>
+              <line
+                [attr.x1]="e.cx + e.pxRadii[0]"
+                [attr.y1]="e.cy - e.odRadius * 0.15"
+                [attr.x2]="e.cx + e.pxRadii[0]"
+                [attr.y2]="e.cy + e.odRadius * 0.15"
+                vector-effect="non-scaling-stroke"
+              ></line>
+              <text
+                [attr.x]="e.cx + e.pxRadii[0] / 2"
+                [attr.y]="e.cy + e.odRadius * 0.45"
+                [attr.font-size]="e.odRadius * 0.3"
+                text-anchor="middle"
+              >
+                {{ e.ddRadii[0] }} DD = {{ e.pxRadii[0] | number: "1.0-0" }} px
+              </text>
+            </g>
+            </ng-container>
+
             <g *ngIf="cs.etdrs && etdrs().visible" class="etdrs-rings">
               <circle
                 *ngFor="let r of cs.etdrs.pxRadii"

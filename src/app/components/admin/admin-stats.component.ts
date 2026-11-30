@@ -5,7 +5,9 @@ import { ApiService } from "../../services/api.service";
 import { CaseRecord, Reader, ReaderStats } from "../../types";
 
 type PhaseFilter = "all" | "no_ai" | "ai";
-type CompareTarget = "reference" | "ai";
+type Phase = "no_ai" | "ai";
+/** "reader" = another reader's submitted grades (in one phase) act as the reference. */
+type CompareTarget = "reference" | "ai" | "reader";
 
 const ICDR_DOMAIN = [0, 1, 2, 3, 4, 6];
 const DME_DOMAIN = [0, 1, 2, 6];
@@ -68,6 +70,13 @@ export class AdminStatsComponent implements OnInit {
   sortKey = signal<keyof CaseRecord | "total_ms">("submitted_at");
   sortDir = signal<1 | -1>(1);
 
+  // Reader-as-reference: grades of `refReaderId` in `refPhase` replace the
+  // project reference for every case that reader submitted.
+  refReaderId = signal<number | null>(null);
+  refPhase = signal<Phase>("no_ai");
+  refRaw = signal<ReaderStats | null>(null);
+  refLoading = signal(false);
+
   constructor(private api: ApiService) {}
 
   async ngOnInit() {
@@ -96,6 +105,81 @@ export class AdminStatsComponent implements OnInit {
   onReaderChange(v: string) {
     this.load(v ? Number(v) : null);
   }
+
+  async onRefReaderChange(readerId: number | null) {
+    this.refReaderId.set(readerId);
+    this.refRaw.set(null);
+    if (readerId == null) return;
+    this.refLoading.set(true);
+    this.error.set(null);
+    try {
+      const stats = await this.api.adminReaderStats(readerId);
+      if (this.refReaderId() !== readerId) return; // a newer selection won
+      this.refRaw.set(stats);
+      // Keep the chosen phase if this reader has it, else switch to one they have.
+      const phases = this.refPhases();
+      if (phases.length && !phases.includes(this.refPhase())) this.refPhase.set(phases[0]);
+    } catch (e) {
+      this.error.set(this.errorOf(e));
+    } finally {
+      this.refLoading.set(false);
+    }
+  }
+
+  /** Phases in which the reference reader has at least one submitted case. */
+  refPhases = computed<Phase[]>(() => {
+    const r = this.refRaw();
+    if (!r) return [];
+    return (["no_ai", "ai"] as Phase[]).filter((p) =>
+      r.cases.some((c) => c.phase === p && c.submitted_at != null),
+    );
+  });
+
+  /** case_id → the reference reader's final grades in the chosen phase. */
+  private refGrades = computed(() => {
+    const m = new Map<number, { icdr: number | null; dme: number | null }>();
+    const r = this.refRaw();
+    if (!r) return m;
+    const ph = this.refPhase();
+    for (const c of r.cases) {
+      if (c.phase === ph && c.submitted_at != null) m.set(c.case_id, { icdr: c.icdr, dme: c.dme });
+    }
+    return m;
+  });
+
+  private phaseName(p: Phase): string {
+    return p === "ai" ? "with AI" : "no AI";
+  }
+
+  /** Short name of the comparison target, used in headings and labels. */
+  targetLabel = computed(() => {
+    const t = this.compareTarget();
+    if (t === "ai") return "AI";
+    if (t === "reference") return "reference";
+    const r = this.refRaw()?.reader;
+    return r ? `${r.name} ${r.surname} (${this.phaseName(this.refPhase())})` : "reader";
+  });
+  /** Very short form for table corners / column headers. */
+  targetShort = computed(() => {
+    const t = this.compareTarget();
+    if (t === "ai") return "AI";
+    if (t === "reference") return "ref";
+    const r = this.refRaw()?.reader;
+    return r ? `${r.name.charAt(0)}${r.surname.charAt(0)}`.toUpperCase() : "ref";
+  });
+  /** "Ground truth" for accuracy: the chosen reader when comparing to one,
+   *  otherwise the project reference (the AI is never treated as truth). */
+  truthLabel = computed(() =>
+    this.compareTarget() === "reader" ? this.targetLabel() : "reference",
+  );
+  truthShort = computed(() =>
+    this.compareTarget() === "reader" ? this.targetShort() : "ref",
+  );
+  /** Cases (in the current selection) the reference reader also graded. */
+  refOverlap = computed(() => {
+    const g = this.refGrades();
+    return this.submitted().filter((c) => g.has(c.case_id)).length;
+  });
 
   // ---------- filtered slices ----------
 
@@ -243,10 +327,25 @@ export class AdminStatsComponent implements OnInit {
   // ---------- accuracy vs reference / AI ----------
 
   private targetIcdr(c: CaseRecord): number | null {
-    return this.compareTarget() === "reference" ? c.ref_icdr : c.ai_icdr_shown;
+    switch (this.compareTarget()) {
+      case "ai": return c.ai_icdr_shown;
+      case "reader": return this.refGrades().get(c.case_id)?.icdr ?? null;
+      default: return c.ref_icdr;
+    }
   }
   private targetDme(c: CaseRecord): number | null {
-    return this.compareTarget() === "reference" ? c.ref_dme : c.ai_dme_shown;
+    switch (this.compareTarget()) {
+      case "ai": return c.ai_dme_shown;
+      case "reader": return this.refGrades().get(c.case_id)?.dme ?? null;
+      default: return c.ref_dme;
+    }
+  }
+  /** Reference grade used as truth (project reference, or the chosen reader). */
+  truthIcdr(c: CaseRecord): number | null {
+    return this.compareTarget() === "reader" ? this.targetIcdr(c) : c.ref_icdr;
+  }
+  truthDme(c: CaseRecord): number | null {
+    return this.compareTarget() === "reader" ? this.targetDme(c) : c.ref_dme;
   }
   icdrAgreement = computed(() => {
     const xs = this.submitted().filter((c) => this.targetIcdr(c) != null);
@@ -264,16 +363,17 @@ export class AdminStatsComponent implements OnInit {
     const exact = xs.filter((c) => c.dme === this.targetDme(c)).length;
     return { n: xs.length, exact };
   });
-  // Did AI change accuracy? pre-reveal vs final exact agreement with reference.
+  // Did AI change accuracy? pre-reveal vs final exact agreement with the
+  // reference (or with the chosen reader when comparing to one).
   aiAccuracyShift = computed(() => {
     const xs = this.aiCases().filter(
-      (c) => c.ref_icdr != null && c.pre_ai_icdr != null,
+      (c) => this.truthIcdr(c) != null && c.pre_ai_icdr != null,
     );
     if (!xs.length) return null;
-    const preIcdr = xs.filter((c) => c.pre_ai_icdr === c.ref_icdr).length;
-    const postIcdr = xs.filter((c) => c.icdr === c.ref_icdr).length;
-    const preDme = xs.filter((c) => c.pre_ai_dme === c.ref_dme).length;
-    const postDme = xs.filter((c) => c.dme === c.ref_dme).length;
+    const preIcdr = xs.filter((c) => c.pre_ai_icdr === this.truthIcdr(c)).length;
+    const postIcdr = xs.filter((c) => c.icdr === this.truthIcdr(c)).length;
+    const preDme = xs.filter((c) => c.pre_ai_dme === this.truthDme(c)).length;
+    const postDme = xs.filter((c) => c.dme === this.truthDme(c)).length;
     return { n: xs.length, preIcdr, postIcdr, preDme, postDme };
   });
 
@@ -573,12 +673,22 @@ export class AdminStatsComponent implements OnInit {
     ];
     const esc = (v: unknown) =>
       v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-    const rows = this.cases().map((c) =>
-      cols
-        .map((k) => esc(k === "total_ms" ? this.totalMs(c) : (c[k] as unknown)))
-        .join(","),
-    );
-    const csv = [cols.join(","), ...rows].join("\n");
+    // When comparing to another reader, append that reader's grades.
+    const byReader = this.compareTarget() === "reader" && this.refRaw() != null;
+    const extra = byReader ? ["cmp_reader", "cmp_phase", "cmp_icdr", "cmp_dme"] : [];
+    const cmpName = byReader
+      ? `${this.refRaw()!.reader.name} ${this.refRaw()!.reader.surname}`
+      : "";
+    const rows = this.cases().map((c) => {
+      const base = cols.map((k) =>
+        esc(k === "total_ms" ? this.totalMs(c) : (c[k] as unknown)),
+      );
+      if (byReader) {
+        base.push(esc(cmpName), esc(this.refPhase()), esc(this.targetIcdr(c)), esc(this.targetDme(c)));
+      }
+      return base.join(",");
+    });
+    const csv = [[...cols, ...extra].join(","), ...rows].join("\n");
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

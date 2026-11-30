@@ -56,6 +56,10 @@
   background: var(--accent);
   color: #fff;
 }
+.seg button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 .spacer {
   flex: 1;
 }

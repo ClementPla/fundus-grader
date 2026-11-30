@@ -42,8 +42,44 @@
         >
           AI
         </button>
+        <button
+          [class.on]="compareTarget() === 'reader'"
+          (click)="compareTarget.set('reader')"
+          title="Use another reader's grades as the reference"
+        >
+          Reader
+        </button>
       </div>
     </label>
+
+    <ng-container *ngIf="compareTarget() === 'reader'">
+      <label class="ctrl">
+        <span>Reference reader</span>
+        <select
+          [ngModel]="refReaderId()"
+          (ngModelChange)="onRefReaderChange($event)"
+        >
+          <option [ngValue]="null">— select —</option>
+          <option *ngFor="let r of readers()" [ngValue]="r.id">
+            {{ r.surname }}, {{ r.name }} (#{{ r.id }})
+          </option>
+        </select>
+      </label>
+
+      <label class="ctrl" *ngIf="refRaw()">
+        <span>Their reads</span>
+        <div class="seg">
+          <button
+            *ngFor="let p of ['no_ai', 'ai']"
+            [class.on]="refPhase() === p"
+            [disabled]="!refPhases().includes($any(p))"
+            (click)="refPhase.set($any(p))"
+          >
+            {{ p === "ai" ? "AI" : "No AI" }}
+          </button>
+        </div>
+      </label>
+    </ng-container>
 
     <label class="ctrl checkbox">
       <input
@@ -76,6 +112,16 @@
 
   <p class="hint" *ngIf="!selectedReaderId()">
     Select a reader to see their statistics.
+  </p>
+  <p class="hint" *ngIf="selectedReaderId() && compareTarget() === 'reader'">
+    <ng-container *ngIf="refLoading()">Loading reference reader…</ng-container>
+    <ng-container *ngIf="!refLoading() && !refRaw()">
+      Select a reference reader to compare against.
+    </ng-container>
+    <ng-container *ngIf="!refLoading() && refRaw()">
+      Reference = {{ targetLabel() }} · compared on
+      <b>{{ refOverlap() }}</b> of {{ graded() }} graded cases (cases both readers graded).
+    </ng-container>
   </p>
   <p class="hint" *ngIf="loading()">Loading…</p>
   <p class="hint err" *ngIf="error()">{{ error() }}</p>
@@ -141,7 +187,7 @@
       </div>
       <div class="kpi">
         <div class="kpi-val">{{ pct(icdrAgreement().exact, icdrAgreement().n) }}</div>
-        <div class="kpi-lbl">ICDR exact vs {{ compareTarget() }}</div>
+        <div class="kpi-lbl">ICDR exact vs {{ targetLabel() }}</div>
         <div class="kpi-sub">
           within 1: {{ pct(icdrAgreement().within1, icdrAgreement().n) }}
         </div>
@@ -209,7 +255,7 @@
         </table>
 
         <ng-container *ngIf="aiAccuracyShift() as sh">
-          <h4>AI effect on accuracy (vs reference)</h4>
+          <h4>AI effect on accuracy (vs {{ truthLabel() }})</h4>
           <table class="mini">
             <tr>
               <td>ICDR exact — before → after AI</td>
@@ -283,7 +329,7 @@
     <div class="grid-2">
       <section class="panel">
         <h3>
-          ICDR vs {{ compareTarget() }}
+          ICDR vs {{ targetLabel() }}
           <span class="thr-sel" *ngIf="binarize()">
             · positive ≥
             <select
@@ -299,7 +345,7 @@
       </section>
       <section class="panel">
         <h3>
-          DME vs {{ compareTarget() }}
+          DME vs {{ targetLabel() }}
           <span class="thr-sel" *ngIf="binarize()">
             · positive ≥
             <select
@@ -370,7 +416,7 @@
         <table>
           <thead>
             <tr>
-              <th class="corner">reader ＼ {{ compareTarget() === "ai" ? "AI" : "ref" }}</th>
+              <th class="corner">reader ＼ {{ targetShort() }}</th>
               <th *ngFor="let c of m.cols">{{ m.labelOf(c) }}</th>
               <th class="tot">Σ</th>
             </tr>
@@ -394,7 +440,7 @@
             </tr>
           </tbody>
         </table>
-        <p class="dim small">Rows = this reader · columns = {{ compareTarget() }}. Diagonal = agreement.</p>
+        <p class="dim small">Rows = this reader · columns = {{ targetLabel() }}. Diagonal = agreement.</p>
       </div>
       <ng-template #noMatrix>
         <p class="dim">No overlapping data for this comparison.</p>
@@ -467,10 +513,10 @@
               <th (click)="setSort('phase')">Phase</th>
               <th (click)="setSort('total_ms')">Time</th>
               <th (click)="setSort('icdr')">ICDR</th>
-              <th>ref</th>
+              <th>{{ truthShort() }}</th>
               <th>AI</th>
               <th (click)="setSort('dme')">DME</th>
-              <th>ref</th>
+              <th>{{ truthShort() }}</th>
               <th>AI</th>
               <th (click)="setSort('ai_decision')">Decision</th>
               <th (click)="setSort('confidence')">Conf</th>
@@ -486,11 +532,11 @@
               </td>
               <td>{{ c.phase === "ai" ? "AI" : "No AI" }}</td>
               <td class="mono">{{ c.submitted_at ? fmtDuration(totalMs(c)) : "—" }}</td>
-              <td class="mono" [class]="agreeClass(c.icdr, c.ref_icdr)">{{ icdrLabel(c.icdr) }}</td>
-              <td class="mono dim">{{ icdrLabel(c.ref_icdr) }}</td>
+              <td class="mono" [class]="agreeClass(c.icdr, truthIcdr(c))">{{ icdrLabel(c.icdr) }}</td>
+              <td class="mono dim">{{ icdrLabel(truthIcdr(c)) }}</td>
               <td class="mono dim">{{ icdrLabel(c.ai_icdr_shown) }}</td>
-              <td class="mono" [class]="agreeClass(c.dme, c.ref_dme)">{{ dmeLabel(c.dme) }}</td>
-              <td class="mono dim">{{ dmeLabel(c.ref_dme) }}</td>
+              <td class="mono" [class]="agreeClass(c.dme, truthDme(c))">{{ dmeLabel(c.dme) }}</td>
+              <td class="mono dim">{{ dmeLabel(truthDme(c)) }}</td>
               <td class="mono dim">{{ dmeLabel(c.ai_dme_shown) }}</td>
               <td>
                 <span class="pill" [class]="c.ai_decision || ''">{{ c.ai_decision || "—" }}</span>

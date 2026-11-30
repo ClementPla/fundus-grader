@@ -52,6 +52,11 @@ jobs:
             src-tauri/target
           key: ${{ runner.os }}-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
 
+      # tauri::generate_context!() checks at compile time that `frontendDist`
+      # exists. This job doesn't build the frontend, so give it an empty one.
+      - name: Placeholder frontend dist
+        run: mkdir -p dist/fundus-grader/browser
+
       - name: Tests
         working-directory: src-tauri
         run: cargo test --lib

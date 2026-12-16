@@ -1,6 +1,6 @@
 {
   "name": "fundus-grader",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "scripts": {
     "ng": "ng",
     "ng:serve": "ng serve --port 4200",
